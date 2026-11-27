@@ -1,0 +1,8 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+export default function AdminLogin() {
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false); const router = useRouter();
+  async function login(e) { e.preventDefault(); setBusy(true); setMsg(""); try { const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Login failed"); router.push("/admin/dashboard"); } catch (e) { setMsg(e.message); } finally { setBusy(false); } }
+  return <section className="section mx-auto max-w-md"><p className="eyebrow">Private owner access</p><h1 className="serif mt-4 text-5xl">Owner <span className="gold-text">login</span></h1><p className="mt-4 text-sm leading-7 text-stone-400">This area is reserved for Ray's Hair Studio management. There is no public registration.</p><form onSubmit={login} className="mt-8 grid gap-4"><input className="field" type="email" placeholder="Owner email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="username"/><input className="field" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password"/><button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in securely"}</button></form>{msg && <p role="alert" className="mt-5 text-sm text-red-300">{msg}</p>}</section>;
+}

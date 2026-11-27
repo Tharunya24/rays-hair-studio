@@ -1,0 +1,3 @@
+import "./globals.css";import Header from "@/components/Header";import Footer from "@/components/Footer";
+export const metadata={metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL||"http://localhost:3000"),title:{default:"Ray's Hair Studio | Hair Extensions & Bridal Studio in Nanganallur",template:"%s | Ray's Hair Studio"},description:"Discover hair extension and bridal hairstyling at Ray's Hair Studio in Nanganallur, Chennai. Contact us to enquire or request an appointment.",openGraph:{title:"Ray's Hair Studio",description:"Hair Extension & Bridal Studio in Nanganallur, Chennai.",type:"website"},twitter:{card:"summary_large_image"}};
+export default function RootLayout({children}){return <html lang="en"><body><Header/><main>{children}</main><Footer/></body></html>}

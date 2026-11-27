@@ -1,0 +1,291 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  PAY_AT_STUDIO
+  CASH
+  UPI
+}
+
+enum RefundStatus {
+  NONE
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model Owner {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  email        String   @unique
+  passwordHash String
+  name         String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Customer {
+  id           String        @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  email        String        @unique
+  phone        String
+  appointments Appointment[]
+  orders       Order[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([phone])
+}
+
+model Staff {
+  id          String                   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  phone       String
+  email       String?
+  role        String
+  isActive    Boolean                  @default(true)
+  assignments AppointmentAssignment[]
+  slotLocks   StaffSlotLock[]
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([isActive])
+}
+
+model ServiceCategory {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  name        String    @unique
+  description String?
+  services    Service[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Service {
+  id                  String              @id @default(auto()) @map("_id") @db.ObjectId
+  categoryId          String              @db.ObjectId
+  category            ServiceCategory     @relation(fields: [categoryId], references: [id])
+  name                String
+  description         String?
+  imageUrl            String?
+  price               Float?
+  durationMinutes     Int?
+  isAvailable         Boolean             @default(true)
+  isActive            Boolean             @default(true)
+  appointmentServices AppointmentService[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([categoryId, isActive])
+}
+
+model ProductCategory {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  categoryId  String          @db.ObjectId
+  category    ProductCategory @relation(fields: [categoryId], references: [id])
+  name        String
+  description String?
+  imageUrl    String?
+  price       Float
+  stock       Int             @default(0)
+  isActive    Boolean         @default(false)
+  orderItems  OrderItem[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([categoryId, isActive])
+}
+
+model Appointment {
+  id          String                  @id @default(auto()) @map("_id") @db.ObjectId
+  reference   String                  @unique
+  customerId  String                  @db.ObjectId
+  customer    Customer                @relation(fields: [customerId], references: [id])
+  startAt     DateTime
+  endAt       DateTime
+  status      AppointmentStatus       @default(PENDING)
+  notes       String?
+  services    AppointmentService[]
+  assignments AppointmentAssignment[]
+  slots       AppointmentSlot[]
+  staffLocks  StaffSlotLock[]
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([startAt, status])
+  @@index([customerId])
+}
+
+model AppointmentSlot {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  slotKey       String      @unique
+  appointmentId String      @db.ObjectId
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@index([appointmentId])
+}
+
+model StaffSlotLock {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  slotKey       String      @unique
+  appointmentId String      @db.ObjectId
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  staffId       String      @db.ObjectId
+  staff         Staff       @relation(fields: [staffId], references: [id])
+
+  @@index([appointmentId])
+  @@index([staffId])
+}
+
+model AppointmentService {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  appointmentId String      @db.ObjectId
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  serviceId     String      @db.ObjectId
+  service       Service     @relation(fields: [serviceId], references: [id])
+  createdAt     DateTime    @default(now())
+
+  @@unique([appointmentId, serviceId])
+  @@index([serviceId])
+}
+
+model AppointmentAssignment {
+  id                String      @id @default(auto()) @map("_id") @db.ObjectId
+  appointmentId     String      @db.ObjectId
+  appointment       Appointment @relation(fields: [appointmentId], references: [id])
+  staffId           String      @db.ObjectId
+  staff             Staff       @relation(fields: [staffId], references: [id])
+  assignedAt        DateTime    @default(now())
+  unassignedAt      DateTime?
+  assignedByOwnerId String?     @db.ObjectId
+  note              String?
+
+  @@index([staffId, assignedAt, unassignedAt])
+  @@index([appointmentId])
+}
+
+model Order {
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  reference     String        @unique
+  customerId    String        @db.ObjectId
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  totalAmount   Float
+  status        OrderStatus   @default(PENDING)
+  paymentMethod PaymentMethod
+  items         OrderItem[]
+  payments      Payment[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([customerId, status])
+}
+
+model OrderItem {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  orderId      String   @db.ObjectId
+  order        Order    @relation(fields: [orderId], references: [id])
+  productId    String   @db.ObjectId
+  product      Product  @relation(fields: [productId], references: [id])
+  nameSnapshot String
+  quantity     Int
+  unitPrice    Float
+  createdAt    DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Payment {
+  id             String        @id @default(auto()) @map("_id") @db.ObjectId
+  orderId        String?       @db.ObjectId
+  order          Order?        @relation(fields: [orderId], references: [id])
+  appointmentId  String?       @db.ObjectId
+  gateway        String        @default("RAZORPAY")
+  transactionId  String?       @unique
+  gatewayOrderId String?       @unique
+  amount         Float
+  currency       String        @default("INR")
+  method         PaymentMethod
+  status         PaymentStatus @default(CREATED)
+  refundStatus   RefundStatus  @default(NONE)
+  refundAmount   Float?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([orderId, status])
+  @@index([appointmentId])
+}
+
+model GalleryImage {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String?
+  category    String
+  imageUrl    String
+  altText     String
+  isPublished Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category, isPublished])
+}
+
+model Testimonial {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  customerName String
+  content      String
+  isApproved   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model WebsiteSettings {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
